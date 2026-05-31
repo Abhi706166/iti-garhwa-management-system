@@ -338,8 +338,8 @@ const fetchStudents = async () => {
                     <td className="p-4">{student.id}</td>
 
                     {/* Photo */}
-                    <td className="p-4">
-                      <img
+                    {/* <td className="p-4">
+                    <img
                       src={
                         student.photo_url
                           ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/student-photos/${student.photo_url}`
@@ -352,7 +352,37 @@ const fetchStudents = async () => {
                           "/default-user.png";
                       }}
                     />
-                    </td>
+                    </td> */}
+
+
+
+
+
+
+
+
+
+                  <td className="p-4">
+                    <img
+                      src={
+                        student.photo_url
+                          ? student.photo_url
+                          : "/default_user.png"
+                      }
+                      alt="Student"
+                      className="w-14 h-14 rounded-full object-cover border border-gray-300"
+                      onError={(e) => {
+                        e.currentTarget.src =
+                          "/default_user.png";
+                      }}
+                    />
+                  </td>
+
+
+
+
+
+
 
                     {/* Name */}
                     <td className="p-4 font-medium">
