@@ -349,7 +349,7 @@ const fetchStudents = async () => {
                       className="w-14 h-14 rounded-full object-cover border"
                       onError={(e) => {
                         e.currentTarget.src =
-                          "/default-user.png";
+                          "/default_user.png";
                       }}
                     />
                     </td>

@@ -338,50 +338,27 @@ const fetchStudents = async () => {
                     <td className="p-4">{student.id}</td>
 
                     {/* Photo */}
-                    {/* <td className="p-4">
-                    <img
-                      src={
-                        student.photo_url
-                          ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/student-photos/${student.photo_url}`
-                          : "/default-user.png"
-                      }
-                      alt={student.name}
-                      className="w-14 h-14 rounded-full object-cover border"
-                      onError={(e) => {
-                        e.currentTarget.src =
-                          "/default-user.png";
-                      }}
-                    />
-                    </td> */}
-
-
-
-
-
-
-
-
 
                   <td className="p-4">
-                    <img
-                      src={
-                        student.photo_url
-                          ? student.photo_url
-                          : "/default_user.png"
-                      }
-                      alt="Student"
-                      className="w-14 h-14 rounded-full object-cover border border-gray-300"
-                      onError={(e) => {
-                        e.currentTarget.src =
-                          "/default_user.png";
-                      }}
-                    />
+                    {student.photo_url &&
+                    student.photo_url !== "null" &&
+                    student.photo_url.trim() !== "" ? (
+                      <img
+                        src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/student-photos/${student.photo_url}`}
+                        alt={student.name}
+                        className="w-14 h-14 rounded-full object-cover border"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
+                    ) : (
+                      <img
+                        src="/default_user.png"
+                        alt="Default User"
+                        className="w-14 h-14 rounded-full object-cover border"
+                      />
+                    )}
                   </td>
-
-
-
-
-
 
 
                     {/* Name */}
