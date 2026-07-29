@@ -24,6 +24,8 @@ export default function NoticePage() {
       null
     );
 
+    
+
   const [notices,
     setNotices] =
     useState<Notice[]>([]);

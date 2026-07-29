@@ -82,21 +82,21 @@ export default function LoginPage() {
 
         // Save session
        sessionStorage.setItem(
-  "adminSession",
-  JSON.stringify({
-    id: data.id,
-    username:
-      data.username,
-    full_name:
-      data.full_name,
-    email:
-      data.email,
-    role:
-      data.role,
-    loginTime:
-      Date.now(),
-  })
-);
+          "adminSession",
+          JSON.stringify({
+            id: data.id,
+            username:
+              data.username,
+            full_name:
+              data.full_name,
+            email:
+              data.email,
+            role:
+              data.role,
+            loginTime:
+              Date.now(),
+          })
+        );
 
         // Redirect based on role
         if (
@@ -118,19 +118,19 @@ export default function LoginPage() {
             "Invalid role assigned"
           );
         }
-      } catch (
-        error
-      ) {
-        console.log(
+        } catch (
           error
-        );
+        ) {
+          console.log(
+            error
+          );
 
-        alert(
-          "Something went wrong"
-        );
-      } finally {
-        setLoading(false);
-      }
+          alert(
+            "Something went wrong"
+          );
+        } finally {
+          setLoading(false);
+        }
     };
 
   return (

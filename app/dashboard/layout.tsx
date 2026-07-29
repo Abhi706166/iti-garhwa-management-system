@@ -128,6 +128,11 @@ export default function DashboardLayout({
       ? "/dashboard/super_admin/trades"
       : "/dashboard/trades";
 
+  const galleryPath =
+  role === "super_admin"
+    ? "/dashboard/super_admin/gallery"
+    : "/dashboard/gallery";
+  
   // HIDE SIDEBAR
   const noSidebarPages =
     pathname.includes(
@@ -141,6 +146,12 @@ export default function DashboardLayout({
     ) ||
     pathname.includes(
       "/dashboard/trades"
+    ) ||
+    pathname.includes(
+      "/dashboard/gallery"
+    ) ||
+    pathname.includes(
+      "/dashboard/super_admin/gallery"
     ) ||
     pathname.includes(
       "/dashboard/super_admin/students"
@@ -230,6 +241,19 @@ export default function DashboardLayout({
             }`}
           >
             Notices
+          </Link>
+
+          <Link
+            href={galleryPath}
+            className={`block px-5 py-4 rounded-xl text-lg transition ${
+              pathname.includes(
+                "gallery"
+              )
+                ? "bg-blue-700"
+                : "hover:bg-blue-800"
+            }`}
+          >
+            Gallery
           </Link>
 
           <Link
