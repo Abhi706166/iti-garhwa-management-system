@@ -3,92 +3,88 @@
 import { useState } from "react";
 import GalleryUploadForm from "./GalleryUploadForm";
 import GalleryList from "./GalleryList";
+import type { GalleryRecord } from "@/lib/gallery";
 
 export default function GalleryManagement() {
-  const [tab, setTab] = useState("gallery");
-  const [editingItem, setEditingItem] = useState<any>(null);
+  const [tab, setTab] = useState<"gallery" | "alumni" | "placement">("gallery");
+  const [editingItem, setEditingItem] = useState<GalleryRecord | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   function finishEdit() {
-  setEditingItem(null);
-}
+    setEditingItem(null);
+  }
+
+  function refreshGallery() {
+    setRefreshKey((current) => current + 1);
+  }
+
+  function startEditing(item: GalleryRecord) {
+    setEditingItem(item);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   return (
-    <div className="p-8">
-      <h1 className="text-4xl font-bold mb-8">
-        Gallery Management
-      </h1>
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+      <div className="mx-auto max-w-7xl">
+        <div className="mb-8">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-blue-700">
+            Government ITI Garhwa
+          </p>
+          <h1 className="mt-2 text-3xl font-bold text-slate-900 sm:text-4xl">
+            Gallery Management
+          </h1>
+          <p className="mt-2 text-slate-600">
+            Upload, organize and manage institute photos and videos.
+          </p>
+        </div>
 
-      {/* Tabs */}
-      <div className="flex gap-4 mb-10">
-        <button
-          onClick={() => setTab("gallery")}
-          className={`px-6 py-3 rounded-lg font-semibold transition ${
-            tab === "gallery"
-              ? "bg-blue-700 text-white"
-              : "bg-gray-200 hover:bg-gray-300"
-          }`}
-        >
-          Gallery
-        </button>
+        <div className="mb-8 flex flex-wrap gap-3 border-b border-slate-200 pb-4">
+          {([
+            ["gallery", "Gallery"],
+            ["alumni", "Alumni"],
+            ["placement", "Placement Partners"],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setTab(value)}
+              className={`rounded-lg px-5 py-3 text-sm font-semibold transition ${
+                tab === value
+                  ? "bg-blue-800 text-white shadow"
+                  : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-blue-50"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
-        <button
-          onClick={() => setTab("alumni")}
-          className={`px-6 py-3 rounded-lg font-semibold transition ${
-            tab === "alumni"
-              ? "bg-blue-700 text-white"
-              : "bg-gray-200 hover:bg-gray-300"
-          }`}
-        >
-          Alumni
-        </button>
+        {tab === "gallery" && (
+          <div className="space-y-8">
+            <GalleryUploadForm
+              editingItem={editingItem}
+              onFinishEdit={finishEdit}
+              onSaved={refreshGallery}
+              onCancelEdit={() => setEditingItem(null)}
+            />
+            <GalleryList refreshKey={refreshKey} onEdit={startEditing} />
+          </div>
+        )}
 
-        <button
-          onClick={() => setTab("placement")}
-          className={`px-6 py-3 rounded-lg font-semibold transition ${
-            tab === "placement"
-              ? "bg-blue-700 text-white"
-              : "bg-gray-200 hover:bg-gray-300"
-          }`}
-        >
-          Placement Partners
-        </button>
+        {tab === "alumni" && (
+          <section className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+            <h2 className="text-2xl font-bold text-slate-900">Alumni Management</h2>
+            <p className="mt-2 text-slate-600">Alumni module will be developed here.</p>
+          </section>
+        )}
+
+        {tab === "placement" && (
+          <section className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+            <h2 className="text-2xl font-bold text-slate-900">Placement Partners</h2>
+            <p className="mt-2 text-slate-600">Placement Partner module will be developed here.</p>
+          </section>
+        )}
       </div>
-
-      {/* Gallery */}
-      {tab === "gallery" && (
-        <>
-        <GalleryUploadForm
-          editingItem={editingItem}
-          onFinishEdit={finishEdit}
-        />
-
-        <GalleryList />
-        </>
-      )}
-
-      {/* Alumni */}
-      {tab === "alumni" && (
-        <div className="bg-white rounded-xl shadow-lg p-8">
-          <h2 className="text-2xl font-bold mb-4">
-            Alumni Management
-          </h2>
-          <p className="text-gray-600">
-            Alumni module will be developed here.
-          </p>
-        </div>
-      )}
-
-      {/* Placement */}
-      {tab === "placement" && (
-        <div className="bg-white rounded-xl shadow-lg p-8">
-          <h2 className="text-2xl font-bold mb-4">
-            Placement Partners
-          </h2>
-          <p className="text-gray-600">
-            Placement Partner module will be developed here.
-          </p>
-        </div>
-      )}
     </div>
   );
 }

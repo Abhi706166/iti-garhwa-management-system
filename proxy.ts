@@ -16,9 +16,9 @@ function secureRedirect(
     new URL(destination, request.url)
   );
 
-  redirect.cookies.setAll(
-    response.cookies.getAll()
-  );
+for (const cookie of response.cookies.getAll()) {
+  redirect.cookies.set(cookie);
+}
 
   for (const header of [
     "cache-control",
@@ -101,11 +101,17 @@ export async function proxy(request: NextRequest) {
     .rpc("get_my_admin_profile")
     .maybeSingle();
 
-  if (
+    const adminProfile = profile as
+    {
+        role: "admin" | "super_admin";
+    } | null;
+
+    if (
     profileError ||
-    !profile ||
-    !["admin", "super_admin"].includes(profile.role)
-  ) {
+    !adminProfile ||
+    !["admin", "super_admin"].includes(adminProfile.role)
+    ) {
+
     return secureRedirect(
       request,
       response,
@@ -116,10 +122,11 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   // Only Super Admin can open Super Admin routes.
-  if (
-    pathname.startsWith("/dashboard/super_admin") &&
-    profile.role !== "super_admin"
-  ) {
+    if (
+        pathname.startsWith("/dashboard/super_admin") &&
+        adminProfile.role !== "super_admin"
+    ) {
+
     return secureRedirect(
       request,
       response,

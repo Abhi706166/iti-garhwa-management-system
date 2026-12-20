@@ -1,408 +1,149 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  getGalleryItems,
   deleteGalleryItem,
-  updateGalleryItem,
-  uploadGalleryFile,
-  deleteStorageFile,
+  getGalleryItems,
+  getGalleryCategoryLabel,
+  normalizeGalleryCategory,
+  type GalleryRecord,
 } from "@/lib/gallery";
 
-export default function GalleryList() {
-  const [items, setItems] = useState<any[]>([]);
+interface GalleryListProps {
+  refreshKey: number;
+  onEdit: (item: GalleryRecord) => void;
+}
+
+export default function GalleryList({ refreshKey, onEdit }: GalleryListProps) {
+  const [items, setItems] = useState<GalleryRecord[]>([]);
   const [loading, setLoading] = useState(true);
-
-  // Editing
-  const [editingId, setEditingId] =
-    useState<string | null>(null);
-
-  const [saving, setSaving] =
-    useState(false);
-
-  const [editTitle, setEditTitle] =
-    useState("");
-
-  const [editDescription, setEditDescription] =
-    useState("");
-
-  const [editCategory, setEditCategory] =
-    useState("");
-
-  const [editFeatured, setEditFeatured] =
-    useState(false);
-
-  const [editMediaType, setEditMediaType] =
-    useState<"image" | "video">("image");
-
-  const [editFile, setEditFile] =
-    useState<File | null>(null);
+  const [error, setError] = useState("");
+  const [category, setCategory] = useState("all");
+  const [search, setSearch] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
-    loadGallery();
-  }, []);
+    let active = true;
 
-  async function loadGallery() {
-    try {
-      const data = await getGalleryItems();
-      setItems(data || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function startEditing(item: any) {
-    setEditingId(item.id);
-
-    setEditTitle(item.title || "");
-    setEditDescription(item.description || "");
-    setEditCategory(item.category || "");
-    setEditFeatured(Boolean(item.featured));
-
-    // Remember whether this is an image or video
-    setEditMediaType(
-      item.media_type === "video"
-        ? "video"
-        : "image"
-    );
-
-    // No replacement file selected initially
-    setEditFile(null);
-  }
-
-  function cancelEditing() {
-    setEditingId(null);
-
-    setEditTitle("");
-    setEditDescription("");
-    setEditCategory("");
-
-    setEditFeatured(false);
-
-    setEditMediaType("image");
-
-    setEditFile(null);
-  }
-
-async function handleUpdate(item: any) {
-  try {
-    setSaving(true);
-
-    // Keep the existing media unless a new file is selected
-    let mediaUrl = item.media_url;
-
-    // Remember old media so we can remove it AFTER
-    // the new media has been successfully uploaded
-    const oldMediaUrl = item.media_url;
-    const oldMediaType = item.media_type;
-
-    // ---------------------------------------
-    // 1. Upload replacement file, if selected
-    // ---------------------------------------
-    if (editFile) {
-      mediaUrl = await uploadGalleryFile(
-        editFile,
-        editMediaType
-      );
-    }
-
-    // ---------------------------------------
-    // 2. Update database
-    // ---------------------------------------
-    await updateGalleryItem(item.id, {
-      title: editTitle,
-      description: editDescription,
-      category: editCategory,
-      featured: editFeatured,
-      media_url: mediaUrl,
-      media_type: editMediaType,
-    });
-
-    // ---------------------------------------
-    // 3. Delete old file AFTER successful
-    //    database update
-    // ---------------------------------------
-    if (editFile) {
+    async function load() {
+      setLoading(true);
+      setError("");
       try {
-        await deleteStorageFile(
-          oldMediaUrl,
-          oldMediaType
-        );
-      } catch (storageError) {
-        console.error(
-          "Old media deletion failed:",
-          storageError
-        );
+        const data = await getGalleryItems();
+        if (active) setItems(data);
+      } catch (loadError) {
+        console.error("Admin gallery loading failed:", loadError);
+        if (active) setError("Unable to load gallery items. Please refresh and try again.");
+      } finally {
+        if (active) setLoading(false);
       }
     }
 
-    // ---------------------------------------
-    // 4. Reload gallery
-    // ---------------------------------------
-    await loadGallery();
+    load();
+    return () => { active = false; };
+  }, [refreshKey]);
 
-    // ---------------------------------------
-    // 5. Exit edit mode
-    // ---------------------------------------
-    setEditingId(null);
-    setEditFile(null);
+  const categories = useMemo(() => {
+    const values = new Set(items.map((item) => normalizeGalleryCategory(item.category)).filter(Boolean));
+    return Array.from(values).sort();
+  }, [items]);
 
-    alert("Gallery updated successfully.");
+  const filteredItems = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return items.filter((item) => {
+      const matchesCategory = category === "all" || normalizeGalleryCategory(item.category) === category;
+      const matchesSearch = !query || [item.title, item.description, item.category]
+        .some((value) => (value ?? "").toLocaleLowerCase().includes(query));
+      return matchesCategory && matchesSearch;
+    });
+  }, [items, category, search]);
 
-  } catch (error: any) {
-    console.error(
-      "Gallery update failed:",
-      error
-    );
+  async function handleDelete(item: GalleryRecord) {
+    if (!window.confirm(`Delete "${item.title}" from the gallery? This cannot be undone.`)) return;
 
-    alert(
-      error?.message ||
-      "Gallery update failed."
-    );
-
-  } finally {
-    setSaving(false);
-  }
-}
-
-
-async function handleDelete(
-  id: string,
-  mediaUrl: string,
-  mediaType: "image" | "video"
-) {
-  const ok = confirm(
-    "Are you sure you want to delete this gallery item?"
-  );
-
-  if (!ok) return;
-
-  try {
-    await deleteGalleryItem(id, mediaUrl, mediaType);
-    await loadGallery();
-    alert("Gallery item deleted successfully.");
-  } catch (err) {
-    console.error(err);
-    alert("Delete failed.");
-  }
-}
-  if (loading) {
-    return (
-      <div className="bg-white rounded-xl shadow-lg p-8 mt-8">
-        Loading gallery...
-      </div>
-    );
+    setDeletingId(item.id);
+    try {
+      await deleteGalleryItem(item.id, item.media_url, item.media_type);
+      setItems((current) => current.filter((entry) => entry.id !== item.id));
+    } catch (deleteError) {
+      console.error("Gallery delete failed:", deleteError);
+      alert(deleteError instanceof Error ? deleteError.message : "Delete failed. Please try again.");
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-8 mt-8">
-      <h2 className="text-5xl font-bold text-red-600"
-      >
-        GALLERY UPLOADED LIST
-      </h2>
+    <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-7">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wider text-blue-700">Media library</p>
+          <h2 className="mt-1 text-2xl font-bold text-slate-900">Uploaded Gallery Items</h2>
+          <p className="mt-1 text-sm text-slate-500">{items.length} {items.length === 1 ? "item" : "items"} in your gallery</p>
+        </div>
+        <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search title or description"
+            className="min-w-0 rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+          />
+          <select
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+          >
+            <option value="all">All categories</option>
+            {categories.map((value) => (
+              <option key={value} value={value}>{getGalleryCategoryLabel(value)}</option>
+            ))}
+          </select>
+        </div>
+      </div>
 
-      {items.length === 0 ? (
-        <div className="text-gray-500">
-          No gallery items uploaded.
+      {loading ? (
+        <div className="py-16 text-center text-slate-500">Loading gallery items…</div>
+      ) : error ? (
+        <div role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</div>
+      ) : filteredItems.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 px-4 py-16 text-center">
+          <p className="font-semibold text-slate-700">No gallery items found</p>
+          <p className="mt-1 text-sm text-slate-500">Try another category or search term, or upload new media.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="border rounded-xl overflow-hidden shadow"
-            >
-              {item.media_type === "image" ? (
-                <img
-                  src={item.media_url}
-                  alt={item.title}
-                  className="w-full h-52 object-cover"
-                />
-              ) : (
-                <video
-                  controls
-                  className="w-full h-52"
-                >
-                  <source src={item.media_url} />
-                </video>
-              )}
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          {filteredItems.map((item) => (
+            <article key={item.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+              <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
+                {item.media_type === "video" ? (
+                  <video src={item.media_url} controls preload="metadata" className="h-full w-full object-contain" />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={item.media_url} alt={item.title || "Institute gallery photo"} loading="lazy" className="h-full w-full object-contain" />
+                )}
+                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-700 shadow">
+                  {item.media_type === "video" ? "Video" : "Image"}
+                </span>
+                {item.featured && <span className="absolute right-3 top-3 rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-slate-900 shadow">★ Featured</span>}
+              </div>
 
               <div className="p-4">
-                {editingId === item.id ? (
-                  <>
-                    <input
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                      className="border rounded-lg p-2 w-full mb-3"
-                      placeholder="Title"
-                    />
-
-                    <textarea
-                      value={editDescription}
-                      onChange={(e) => setEditDescription(e.target.value)}
-                      className="border rounded-lg p-2 w-full mb-3"
-                      rows={3}
-                      placeholder="Description"
-                    />
-                  </>
-                ) : (
-                  <>
-                    <h3 className="font-bold text-lg">
-                      {item.title}
-                    </h3>
-
-                    <p className="text-gray-600 text-sm mt-2">
-                      {item.description}
-                    </p>
-                  </>
-                )}
-
-                <div className="mt-3"
-                >
-                  {editingId === item.id ? (
-                  <select
-                    value={editCategory}
-                    onChange={(e) => setEditCategory(e.target.value)}
-                    className="border rounded-lg p-2 w-full mt-3"
-                  >
-                    <option value="events">Events</option>
-                    <option value="activities">Activities</option>
-                    <option value="workshops">Workshops</option>
-                    <option value="practical">Practical Classes</option>
-                    <option value="industrial-visits">Industrial Visits</option>
-                    <option value="sports">Sports</option>
-                    <option value="placement-drives">Placement Drives</option>
-                    <option value="cultural">Cultural Programs</option>
-                  </select>
-                  ) : (
-                  <div className="mt-3">
-                    <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs">
-                      {item.category}
-                    </span>
-                  </div>
-                  )}
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">{getGalleryCategoryLabel(item.category)}</span>
                 </div>
-
-
-                
-                {editingId === item.id ? (
-                   <label className="flex items-center gap-2 mt-3">
-
-                    <div className="mt-4">
-                      <label className="block text-sm font-semibold mb-2">
-                        Replace Image / Video
-                      </label>
-
-                      <input
-                        type="file"
-                        accept={
-                          editMediaType === "image"
-                            ? "image/*"
-                            : "video/*"
-                        }
-                        onChange={(e) => {
-                          const selectedFile =
-                            e.target.files?.[0] || null;
-
-                          setEditFile(selectedFile);
-                        }}
-                        className="block w-full border border-gray-300 rounded-lg p-2 bg-white"
-                      />
-
-                      {editFile && (
-                        <p className="mt-2 text-sm text-green-600 font-medium">
-                          New file selected: {editFile.name}
-                        </p>
-                      )}
-                    </div>
-
-                    <input
-                      type="checkbox"
-                      checked={editFeatured}
-                      onChange={(e) =>
-                        setEditFeatured(e.target.checked)
-                      }
-                    />
-                      Featured
-                    </label>
-                  ) : (
-                    item.featured && (
-                      <div className="mt-3 text-yellow-600 font-semibold">
-                        ⭐ Featured
-                      </div>
-                    )
-                  )}
-                    <div className="mt-5 flex flex-wrap gap-2">
-                     {editingId === item.id ? (
-                      <>
-                        <button
-                          onClick={() => handleUpdate(item)}
-                          className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
-                        >
-                          {saving ? "Saving..." : "Save"}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={cancelEditing}
-                          style={{
-                            background: "#6b7280",
-                            color: "#ffffff",
-                            padding: "10px 18px",
-                            borderRadius: "8px",
-                            fontWeight: 600,
-                            border: "none",
-                            cursor: "pointer",
-                            minWidth: "110px",
-                          }}
-                        >
-                          Cancel
-                        </button>
-
-                        <button
-                          onClick={() =>
-                            handleDelete(
-                              item.id,
-                              item.media_url,
-                              item.media_type
-                            )
-                          }
-                          className="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600"
-                        >
-                          Delete
-                        </button>
-                      </>
-                      ) : (
-                      <>
-                        <button
-                          onClick={() => startEditing(item)}
-                          className="bg-yellow-500 text-white px-4 py-2 rounded-lg hover:bg-yellow-600"
-                        >
-                          Edit
-                        </button>
-
-                        <button
-                          onClick={() =>
-                            handleDelete(
-                              item.id,
-                              item.media_url,
-                              item.media_type
-                            )
-                          }
-                          className="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600"
-                        >
-                          Delete
-                        </button>
-                      </>
-                    )}
-                  </div>
+                <h3 className="line-clamp-1 text-lg font-bold text-slate-900">{item.title}</h3>
+                {item.description && <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600">{item.description}</p>}
+                <div className="mt-4 flex gap-2 border-t border-slate-100 pt-4">
+                  <button type="button" onClick={() => onEdit(item)} className="flex-1 rounded-lg bg-amber-500 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-600">Edit</button>
+                  <button type="button" onClick={() => handleDelete(item)} disabled={deletingId === item.id} className="flex-1 rounded-lg bg-red-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60">
+                    {deletingId === item.id ? "Deleting…" : "Delete"}
+                  </button>
+                </div>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }
